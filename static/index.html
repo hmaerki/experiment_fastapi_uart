@@ -149,16 +149,7 @@
         source.className = "source";
         source.textContent = event.source;
 
-        const size = document.createElement("span");
-        size.textContent = `${event.size} bytes`;
-
-        const hex = document.createElement("span");
-        hex.textContent = `hex: ${event.hex}`;
-
         row.appendChild(source);
-        row.appendChild(size);
-        row.appendChild(hex);
-
         const text = document.createElement("div");
         text.className = "text";
         text.textContent = event.text;

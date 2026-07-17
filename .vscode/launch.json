@@ -12,10 +12,12 @@
             "args": [
                 "app:app",
                 "--reload"
-            ],"env":{
+            ],
+            "env": {
                 // "ENV_UART": "/dev/ttyUSB0",
-                "ENV_UART": "/dev/pts/5",
+                // "ENV_UART": "/dev/pts/5",
                 "ENU_PIPE": "namedpipe",
+                "ENV_FILE": "pollfile",
             },
             "jinja": true
         },

@@ -5,6 +5,7 @@ This is a FastAPI app which
 * http://127.0.0.1:8000/ui listing incoming messages. Updates via websocket.
 * Gets messages from UART
 * Gets messages from named pipe
+* Polls every ms for the presence of a file. Send 'created' or 'removed' events.
 
 Implementation
 
@@ -41,9 +42,15 @@ Optional inputs:
 ENV_UART=/dev/ttyUSB0 uvicorn app:app --reload
 ENU_PIPE=namedpipe uvicorn app:app --reload
 ENV_UART=/dev/ttyUSB0 ENU_PIPE=namedpipe uvicorn app:app --reload
+ENV_FILE=trigger.flag uvicorn app:app --reload
 ```
 
 If `ENV_UART` is empty, the app does not open a UART. If `ENU_PIPE` is empty, the app does not open a named pipe.
+
+If `ENV_FILE` is set, the app polls this path every 1 ms and emits `file_presence` events:
+
+* `event: created` when the file appears
+* `event: removed` when the file disappears
 
 ## Read events
 
