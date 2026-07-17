@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>UART/Pipe Events</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --bg: #f7f7f2;
+        --card: #fffef7;
+        --ink: #182326;
+        --muted: #5f6b6f;
+        --accent: #0e7a68;
+        --warn: #8a2f2f;
+        --border: #d5ddd5;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        font-family: "IBM Plex Sans", "Segoe UI", sans-serif;
+        background: radial-gradient(circle at 20% 20%, #eef9f4 0%, var(--bg) 40%),
+          linear-gradient(160deg, #f7f7f2, #f0f2ea 80%);
+        color: var(--ink);
+      }
+
+      .wrap {
+        max-width: 960px;
+        margin: 2rem auto;
+        padding: 0 1rem;
+      }
+
+      .panel {
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        padding: 1rem;
+        box-shadow: 0 8px 24px rgba(24, 35, 38, 0.08);
+      }
+
+      h1 {
+        margin: 0 0 0.8rem;
+        font-size: 1.5rem;
+      }
+
+      .meta {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.75rem;
+        margin-bottom: 0.8rem;
+        color: var(--muted);
+      }
+
+      .pill {
+        padding: 0.2rem 0.6rem;
+        border: 1px solid var(--border);
+        border-radius: 999px;
+        font-size: 0.9rem;
+      }
+
+      .ok {
+        color: var(--accent);
+      }
+
+      .down {
+        color: var(--warn);
+      }
+
+      .events {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+
+      .events li {
+        border-top: 1px solid var(--border);
+        padding: 0.6rem 0;
+      }
+
+      .events li:first-child {
+        border-top: 0;
+      }
+
+      .row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.6rem;
+        align-items: baseline;
+      }
+
+      .source {
+        font-weight: 600;
+      }
+
+      .text {
+        margin-top: 0.2rem;
+        font-family: "IBM Plex Mono", ui-monospace, monospace;
+        white-space: pre-wrap;
+      }
+
+      .hint {
+        margin-top: 0.9rem;
+        color: var(--muted);
+        font-size: 0.9rem;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="wrap">
+      <section class="panel">
+        <h1>UART and Named Pipe Events</h1>
+        <div class="meta">
+          <div class="pill">Endpoint: <span id="endpoint"></span></div>
+          <div class="pill">Status: <span id="status" class="down">connecting</span></div>
+          <div class="pill">Received: <span id="count">0</span></div>
+        </div>
+        <ul id="events" class="events"></ul>
+        <div class="hint">Newest messages are shown first.</div>
+      </section>
+    </main>
+
+    <script>
+      const endpoint = `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws/events`;
+      const endpointNode = document.getElementById("endpoint");
+      const statusNode = document.getElementById("status");
+      const countNode = document.getElementById("count");
+      const eventsNode = document.getElementById("events");
+
+      endpointNode.textContent = endpoint;
+
+      let count = 0;
+
+      function setStatus(text, ok) {
+        statusNode.textContent = text;
+        statusNode.className = ok ? "ok" : "down";
+      }
+
+      function addEvent(event) {
+        const item = document.createElement("li");
+        const row = document.createElement("div");
+        row.className = "row";
+
+        const source = document.createElement("span");
+        source.className = "source";
+        source.textContent = event.source;
+
+        const size = document.createElement("span");
+        size.textContent = `${event.size} bytes`;
+
+        const hex = document.createElement("span");
+        hex.textContent = `hex: ${event.hex}`;
+
+        row.appendChild(source);
+        row.appendChild(size);
+        row.appendChild(hex);
+
+        const text = document.createElement("div");
+        text.className = "text";
+        text.textContent = event.text;
+
+        item.appendChild(row);
+        item.appendChild(text);
+
+        eventsNode.prepend(item);
+      }
+
+      function connect() {
+        const ws = new WebSocket(endpoint);
+
+        ws.onopen = () => setStatus("connected", true);
+
+        ws.onmessage = (msg) => {
+          const event = JSON.parse(msg.data);
+          addEvent(event);
+          count += 1;
+          countNode.textContent = String(count);
+        };
+
+        ws.onclose = () => {
+          setStatus("disconnected, retrying", false);
+          setTimeout(connect, 1000);
+        };
+
+        ws.onerror = () => {
+          setStatus("error", false);
+          ws.close();
+        };
+      }
+
+      connect();
+    </script>
+  </body>
+</html>

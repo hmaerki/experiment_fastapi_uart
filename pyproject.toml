@@ -1,0 +1,18 @@
+[build-system]
+requires = ["pdm-backend"]
+build-backend = "pdm.backend"
+
+[project]
+name = "experiment-fastapi-uart"
+version = "0.1.0"
+description = "Minimal FastAPI app with optional UART and named pipe readers"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi[standard]>=0.116,<1.0",
+    "pyserial>=3.5,<4.0",
+    "uvicorn[standard]>=0.35,<1.0",
+]
+
+[project.scripts]
+fastapidemo = "app:main"
