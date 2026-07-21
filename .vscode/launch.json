@@ -15,10 +15,40 @@
             ],
             "env": {
                 // "ENV_UART": "/dev/ttyUSB0",
-                // "ENV_UART": "/dev/pts/5",
+                "ENV_UART": "/dev/pts/6",
                 "ENV_PIPE": "namedpipe",
                 "ENV_FILE_POLLER": "pollfile",
             },
+            "jinja": true
+        },
+        {
+            "name": "eventloop_async",
+            "type": "debugpy",
+            "request": "launch",
+            "module": "eventloop_async",
+            "args": [],
+            "env": {
+                // "ENV_UART": "/dev/ttyUSB0",
+                "ENV_UART": "/dev/pts/6",
+                "ENV_PIPE": "namedpipe",
+                "ENV_FILE_POLLER": "pollfile",
+            },
+            "justMyCode": false,
+            "jinja": true
+        },
+        {
+            "name": "eventloop_sync_trivial",
+            "type": "debugpy",
+            "request": "launch",
+            "module": "eventloop_sync_trivial",
+            "args": [],
+            "env": {
+                // "ENV_UART": "/dev/ttyUSB0",
+                // "ENV_UART": "/dev/pts/6",
+                "ENV_PIPE": "namedpipe",
+                // "ENV_FILE_POLLER": "pollfile",
+            },
+            "justMyCode": false,
             "jinja": true
         },
         {
