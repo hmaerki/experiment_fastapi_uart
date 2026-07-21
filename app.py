@@ -28,7 +28,7 @@ class Event:
     @property
     def to_dict(self) -> dict[str, str]:
         return {
-            "source":self. source,
+            "source": self.source,
             "text": self.text,
             "path": self.path,
         }
@@ -61,11 +61,21 @@ class EventObserver:
         for client in stale_clients:
             self.clients.discard(client)
 
+    def cleanup(self, loop: asyncio.AbstractEventLoop) -> None:
+        for resource in reversed(observer.resources):
+            fd = resource.get("fd")
+            if fd is not None:
+                loop.remove_reader(fd)
+            resource["close"]()
+        observer.resources.clear()
+        observer.clients.clear()
 
-state = EventObserver()
+
+observer = EventObserver()
 
 
-def _register_uart(loop: asyncio.AbstractEventLoop, path: str) -> None:
+def register_uart(loop: asyncio.AbstractEventLoop) -> None:
+    path = os.getenv("ENV_UART", "").strip()
     if not path:
         return
 
@@ -77,10 +87,10 @@ def _register_uart(loop: asyncio.AbstractEventLoop, path: str) -> None:
         if data:
             text = data.decode("utf-8", errors="replace")
             print(f"uart_ready('{path}'): {text}")
-            state.add_event(Event(source="uart", text=text, path=path))
+            observer.add_event(Event(source="uart", text=text, path=path))
 
     loop.add_reader(device.fileno(), uart_ready)
-    state.resources.append(
+    observer.resources.append(
         {
             "name": "uart",
             "path": str(uart_path),
@@ -90,7 +100,8 @@ def _register_uart(loop: asyncio.AbstractEventLoop, path: str) -> None:
     )
 
 
-def _register_named_pipe(loop: asyncio.AbstractEventLoop, path: str) -> None:
+def register_named_pipe(loop: asyncio.AbstractEventLoop) -> None:
+    path = os.getenv("ENV_PIPE", "").strip()
     if not path:
         return
 
@@ -113,10 +124,10 @@ def _register_named_pipe(loop: asyncio.AbstractEventLoop, path: str) -> None:
         if data:
             text = data.decode("utf-8", errors="replace")
             print(f"pipe_ready('{path}'): {text}")
-            state.add_event(Event(source="pipe", text=text, path=path))
+            observer.add_event(Event(source="pipe", text=text, path=path))
 
     loop.add_reader(fd, pipe_ready)
-    state.resources.append(
+    observer.resources.append(
         {
             "name": "pipe",
             "path": str(pipe_path),
@@ -126,7 +137,31 @@ def _register_named_pipe(loop: asyncio.AbstractEventLoop, path: str) -> None:
     )
 
 
-async def _poll_file_presence(path: Path, stop_event: asyncio.Event) -> None:
+def register_file_poller(
+    loop: asyncio.AbstractEventLoop,
+    poll_stop_event: asyncio.Event,
+) -> asyncio.Task[Any] | None:
+    path = os.getenv("ENV_FILE_POLLER", "").strip()
+    if not path:
+        return None
+
+    poll_path = Path(path)
+    observer.resources.append(
+        {
+            "name": "file_poll",
+            "path": str(poll_path),
+            "fd": None,
+            "close": lambda: None,
+        }
+    )
+    poll_task = asyncio.create_task(_poll_file_presence(poll_path, poll_stop_event))
+    return poll_task
+
+
+async def _poll_file_presence(
+    path: Path,
+    stop_event: asyncio.Event,
+) -> None:
     was_present = path.exists()
 
     while not stop_event.is_set():
@@ -135,7 +170,7 @@ async def _poll_file_presence(path: Path, stop_event: asyncio.Event) -> None:
         if is_present != was_present:
             event_name = "created" if is_present else "removed"
             print(f"file_presence('{path.name}'): {event_name}")
-            state.add_event(
+            observer.add_event(
                 Event(source="file_presence", text=event_name, path=path.name)
             )
             was_present = is_present
@@ -147,38 +182,18 @@ async def _poll_file_presence(path: Path, stop_event: asyncio.Event) -> None:
 async def lifespan(_app: FastAPI):
     loop = asyncio.get_running_loop()
     poll_stop_event = asyncio.Event()
-    poll_task: asyncio.Task[Any] | None = None
 
     try:
-        _register_uart(loop, os.getenv("ENV_UART", "").strip())
-        _register_named_pipe(loop, os.getenv("ENU_PIPE", "").strip())
-        poll_file = os.getenv("ENV_FILE", "").strip()
-        if poll_file:
-            poll_path = Path(poll_file)
-            state.resources.append(
-                {
-                    "name": "file_poll",
-                    "path": str(poll_path),
-                    "fd": None,
-                    "close": lambda: None,
-                }
-            )
-            poll_task = asyncio.create_task(
-                _poll_file_presence(poll_path, poll_stop_event)
-            )
+        register_uart(loop)
+        register_named_pipe(loop)
+        poll_task = register_file_poller(loop, poll_stop_event)
         yield
     finally:
         poll_stop_event.set()
         if poll_task is not None:
             await poll_task
 
-        for resource in reversed(state.resources):
-            fd = resource.get("fd")
-            if fd is not None:
-                loop.remove_reader(fd)
-            resource["close"]()
-        state.resources.clear()
-        state.clients.clear()
+        observer.cleanup(loop)
 
 
 app = FastAPI(lifespan=lifespan)
@@ -190,15 +205,15 @@ async def read_root() -> dict:
         "status": "ok",
         "open_resources": [
             {"name": resource["name"], "path": resource["path"]}
-            for resource in state.resources
+            for resource in observer.resources
         ],
-        "event_count": len(state.events),
+        "event_count": len(observer.events),
     }
 
 
 @app.get("/events")
 async def read_events() -> list[dict]:
-    return list(state.events)
+    return list(observer.events)
 
 
 @app.get("/ui")
@@ -209,10 +224,10 @@ async def read_ui() -> FileResponse:
 @app.websocket("/ws/events")
 async def ws_events(websocket: WebSocket) -> None:
     await websocket.accept()
-    state.clients.add(websocket)
+    observer.clients.add(websocket)
 
     try:
-        for event in state.events:
+        for event in observer.events:
             await websocket.send_json(event)
 
         while True:
@@ -220,7 +235,7 @@ async def ws_events(websocket: WebSocket) -> None:
     except WebSocketDisconnect:
         pass
     finally:
-        state.clients.discard(websocket)
+        observer.clients.discard(websocket)
 
 
 def main() -> None:

@@ -40,14 +40,14 @@ Optional inputs:
 
 ```bash
 ENV_UART=/dev/ttyUSB0 uvicorn app:app --reload
-ENU_PIPE=namedpipe uvicorn app:app --reload
-ENV_UART=/dev/ttyUSB0 ENU_PIPE=namedpipe uvicorn app:app --reload
-ENV_FILE=trigger.flag uvicorn app:app --reload
+ENV_PIPE=namedpipe uvicorn app:app --reload
+ENV_UART=/dev/ttyUSB0 ENV_PIPE=namedpipe uvicorn app:app --reload
+ENV_FILE_POLLER=trigger.flag uvicorn app:app --reload
 ```
 
-If `ENV_UART` is empty, the app does not open a UART. If `ENU_PIPE` is empty, the app does not open a named pipe.
+If `ENV_UART` is empty, the app does not open a UART. If `ENV_PIPE` is empty, the app does not open a named pipe.
 
-If `ENV_FILE` is set, the app polls this path every 1 ms and emits `file_presence` events:
+If `ENV_FILE_POLLER` is set, the app polls this path every 1 ms and emits `file_presence` events:
 
 * `event: created` when the file appears
 * `event: removed` when the file disappears
