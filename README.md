@@ -1,5 +1,7 @@
 # experiment_fastapi_uart
 
+![](images/observer.drawio.svg)
+
 This is a FastAPI app which
 
   * Event sources
