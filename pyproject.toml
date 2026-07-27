@@ -25,6 +25,14 @@ dev = [
 [project.scripts]
 fastapidemo = "app:main"
 
+[tool.pdm.build]
+includes = [
+    "app.py",
+    "eventloop_async.py",
+    "eventloop_sync_trivial.py",
+    "static/",
+]
+
 
 [tool.ruff.lint]
 select = [
